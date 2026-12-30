@@ -64,8 +64,8 @@ def load_data():
         os.path.join(base, "facilities", "Facilities_Public.csv")
     )
 
-    medicines = pd.read_csv(
-        os.path.join(base, "medicines",
+    medicine = pd.read_csv(
+        os.path.join(base, "medicine",
                      "Rwanda_FDA_Medicine_200_Records.csv")
     )
 
@@ -73,11 +73,11 @@ def load_data():
         os.path.join(base, "health_education", "Health_Education.csv")
     )
 
-    return facilities, medicines, education
+    return facilities, medicine, education
 
 
 try:
-    facilities, medicines, education = load_data()
+    facilities, medicine, education = load_data()
     data_ready = True
 except Exception as error:
     data_ready = False
