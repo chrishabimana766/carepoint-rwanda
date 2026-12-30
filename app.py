@@ -265,7 +265,7 @@ elif page == "Maternal Health":
     import json
 
     file_path = os.path.join(
-        CAREPOINT, "data", "maternal_health", "Maternal_Health.json"
+        CAREPOINT, "data","Maternal_Health.json"
     )
 
     try:
