@@ -77,7 +77,7 @@ def load_data():
 
 
 try:
-    facilities, medicine, education = load_data()
+    facilities, medicines, education = load_data()
     data_ready = True
 except Exception as error:
     data_ready = False
