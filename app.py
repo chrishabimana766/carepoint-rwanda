@@ -262,29 +262,51 @@ elif page == "Maternal Health":
         "replace advice and care from qualified health professionals."
     )
 
-    import json
-
     file_path = os.path.join(
-        CAREPOINT, "data","Maternal_Health.json"
+        CAREPOINT, "data", "Maternal_Health.json"
     )
 
     try:
         with open(file_path, "r", encoding="utf-8") as file:
             topics = json.load(file)
 
-        for topic in topics:
-            title = topic.get("topic", "Maternal Health Topic")
+        if not isinstance(topics, list):
+            st.error("Maternal Health data must be a list of topics.")
 
-            with st.expander(title):
-                st.write(topic.get("information", ""))
+        else:
+            for topic in topics:
 
-                st.caption("Source: " + str(topic.get("source", "")))
-                st.caption("Date: " + str(topic.get("date", "")))
+                if not isinstance(topic, dict):
+                    continue
 
-                url = topic.get("url", "")
+                title = topic.get(
+                    "topic", "Maternal Health Topic"
+                )
 
-                if isinstance(url, str) and url.startswith("https://"):
-                    st.link_button("Open original source", url)
+                with st.expander(title):
+
+                    st.write(topic.get("information", ""))
+
+                    st.caption(
+                        "Source: " + str(topic.get("source", ""))
+                    )
+
+                    st.caption(
+                        "Date: " + str(topic.get("date", ""))
+                    )
+
+                    url = topic.get("url", "")
+
+                    if isinstance(url, str) and url.startswith("https://"):
+                        st.link_button(
+                            "Open original source", url
+                        )
+
+    except FileNotFoundError:
+        st.error("Maternal Health data file was not found.")
+
+    except json.JSONDecodeError:
+        st.error("Maternal Health JSON file contains invalid data.")
 
     except Exception as error:
         st.error("Maternal health information could not be loaded.")
