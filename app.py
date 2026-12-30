@@ -204,7 +204,7 @@ elif page == "Medicine Register":
 
         search = st.text_input("Search medicine or generic name")
 
-        results = medicine.copy()
+        results = medicines.copy()
 
         if search.strip():
 
