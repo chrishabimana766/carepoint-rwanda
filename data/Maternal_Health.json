@@ -1,0 +1,58 @@
+[
+  {
+    "topic": "Antenatal Care",
+    "category": "Pregnancy",
+    "information": "Antenatal care supports the health of the mother and baby throughout pregnancy. Begin care as early as possible and attend the recommended contacts with qualified health workers. These visits provide health assessments, screening, counselling and preparation for childbirth.",
+    "source": "Rwanda Biomedical Centre",
+    "date": "2021",
+    "url": "https://rbc.gov.rw/fileadmin/user_upload/guidelines2024/ANC_guideline__final-Edited_4_February_2021.pdf"
+  },
+  {
+    "topic": "Pregnancy Nutrition",
+    "category": "Nutrition",
+    "information": "Good nutrition supports maternal and baby health. Discuss balanced meals, nutritional needs and any recommended supplements with a qualified health worker. WHO antenatal guidance includes iron and folic acid supplementation; individual advice should come from a healthcare professional.",
+    "source": "World Health Organization",
+    "date": "Living guidance",
+    "url": "https://www.who.int/teams/maternal-newborn-child-adolescent-health-and-ageing/handbooks/programme-manager-s-handbook-mncah/recommendations-on-interventions-along-life-course/maternal"
+  },
+  {
+    "topic": "Birth Preparedness",
+    "category": "Pregnancy",
+    "information": "Preparing for birth includes discussing the planned place of delivery with a health worker, identifying available support, planning transport and understanding how to obtain professional care if complications arise.",
+    "source": "Rwanda Biomedical Centre",
+    "date": "2021",
+    "url": "https://rbc.gov.rw/fileadmin/user_upload/guidelines2024/ANC_guideline__final-Edited_4_February_2021.pdf"
+  },
+  {
+    "topic": "Postnatal Care",
+    "category": "After Birth",
+    "information": "Care continues after childbirth. Postnatal contacts help health workers assess the mother's and baby's wellbeing, provide health advice and identify problems that need professional attention.",
+    "source": "World Health Organization",
+    "date": "2025",
+    "url": "https://www.ncbi.nlm.nih.gov/books/NBK615641/"
+  },
+  {
+    "topic": "Breastfeeding Education",
+    "category": "Newborn Care",
+    "information": "WHO recommends support for early breastfeeding and exclusive breastfeeding during the first six months for most babies. Mothers should receive practical support from trained health workers when they have breastfeeding difficulties.",
+    "source": "World Health Organization",
+    "date": "2025",
+    "url": "https://www.ncbi.nlm.nih.gov/books/NBK615641/table/part1.tab161/"
+  },
+  {
+    "topic": "Essential Newborn Care",
+    "category": "Newborn Care",
+    "information": "Essential newborn care includes keeping the baby warm, supporting early breastfeeding, infection prevention, appropriate newborn checks and timely vaccination according to the national schedule.",
+    "source": "Rwanda Biomedical Centre",
+    "date": "2020",
+    "url": "https://rbc.gov.rw/fileadmin/user_upload/guidelines2024/Rwanda_neonatal_standards_of_care_protocols_and_norms_with_referral_guidelines___2020_vn_SIZE_ON_B5.pdf"
+  },
+  {
+    "topic": "When to Seek Urgent Care",
+    "category": "Safety and Awareness",
+    "information": "Seek urgent professional medical assessment if a pregnant or recently delivered woman feels seriously unwell or experiences concerning symptoms. If a newborn has difficulty breathing, is not feeding, has convulsions or becomes unusually inactive, seek urgent medical attention.",
+    "source": "World Health Organization",
+    "date": "2025",
+    "url": "https://www.ncbi.nlm.nih.gov/books/NBK615641/"
+  }
+]
