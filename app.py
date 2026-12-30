@@ -66,7 +66,7 @@ def load_data():
 
     medicines = pd.read_csv(
         os.path.join(base, "medicines",
-                     "Rwanda_FDA_Medicines_200_Records.csv")
+                     "Rwanda_FDA_Medicine_200_Records.csv")
     )
 
     education = pd.read_csv(
