@@ -1,94 +1,375 @@
 from pathlib import Path
-
-import streamlit as st
-import pandas as pd
 import os
 import json
-# ==========================================
-# CAREPOINT — APPLICATION CONFIGURATION
-# ==========================================
+import html
+import urllib.request
+import urllib.error
+
+import pandas as pd
+import streamlit as st
+import streamlit.components.v1 as components
+
+# =========================================================
+# CAREPOINT — RWANDA HEALTHCARE INFORMATION PLATFORM
+# =========================================================
 
 st.set_page_config(
     page_title="CarePoint | Rwanda Healthcare",
     page_icon="🏥",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-CAREPOINT = str(Path(__file__).resolve().parent)
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
 
-# Modern Imigongo-inspired identity
 CHARCOAL = "#242424"
 IVORY = "#F7F3EA"
 TERRACOTTA = "#A94F30"
 GOLD = "#C49A52"
 GREEN = "#315C48"
 
-# ==========================================
-# APPLICATION STYLING
-# ==========================================
+# Official source portals. These are links to source libraries,
+# not claims that every page has already been imported into the AI knowledge base.
+OFFICIAL_SOURCES = [
+    {
+        "name": "Rwanda Ministry of Health (MINISANTE) — Guidelines and Protocols",
+        "url": "https://www.moh.gov.rw/guidelines-protocols",
+        "scope": "Rwanda national health guidelines and protocols",
+    },
+    {
+        "name": "Rwanda Ministry of Health — Publications",
+        "url": "https://www.moh.gov.rw/publications",
+        "scope": "Policies, strategies, reports and scientific publications",
+    },
+    {
+        "name": "Rwanda Biomedical Centre (RBC) — Guidelines",
+        "url": "https://rbc.gov.rw/wp/category/guidelines/",
+        "scope": "Rwanda public-health guidelines",
+    },
+    {
+        "name": "Rwanda Public Health Bulletin",
+        "url": "https://rbc.gov.rw/publichealthbulletin/",
+        "scope": "Peer-reviewed public-health research and reports",
+    },
+    {
+        "name": "World Health Organization (WHO) — Guidelines",
+        "url": "https://www.who.int/publications/who-guidelines",
+        "scope": "Evidence-based global health recommendations",
+    },
+    {
+        "name": "WHO — Rwanda Country Information",
+        "url": "https://www.who.int/countries/rwa/",
+        "scope": "WHO country profile, publications and health updates",
+    },
+]
 
-st.markdown("""
-<style>
-.stApp {
-    background-color: #F7F3EA;
-    color: #242424;
-}
-[data-testid="stSidebar"] {
-    background-color: #242424;
-}
-[data-testid="stSidebar"] * {
-    color: #F7F3EA !important;
-}
-h1, h2, h3 {
-    color: #242424;
-}
-div[data-testid="stMetric"] {
-    background: white;
-    padding: 16px;
-    border-radius: 10px;
-    border-left: 4px solid #A94F30;
-}
-</style>
-""", unsafe_allow_html=True)
+# =========================================================
+# VISUAL DESIGN
+# =========================================================
 
-# ==========================================
-# DATA LOADING
-# ==========================================
+st.markdown(
+    """
+    <style>
+    .stApp { background: #F7F3EA; color: #242424; }
+    [data-testid="stSidebar"] { background: #242424; }
+    [data-testid="stSidebar"] * { color: #F7F3EA !important; }
+    h1, h2, h3 { color: #242424; }
+    [data-testid="stMetric"] {
+        background: #FFFFFF; padding: 15px; border-radius: 12px;
+        border-left: 4px solid #A94F30;
+    }
+    [data-testid="stChatMessage"] {
+        border: 1px solid #E5D8C4; border-radius: 12px;
+    }
+    .stButton > button, .stLinkButton > a {
+        border-radius: 9px; border-color: #A94F30;
+    }
+    .cp-hero {
+        background: linear-gradient(120deg, #242424 0%, #315C48 100%);
+        color: #F7F3EA; padding: 2rem; border-radius: 17px;
+        border-left: 7px solid #C49A52; margin-bottom: 1rem;
+    }
+    .cp-hero h1 { color: #F7F3EA !important; margin: 0 0 .4rem 0; }
+    .cp-hero p { color: #F7F3EA !important; margin: .25rem 0; }
+    .cp-note {
+        background: #EFE5D5; border-left: 4px solid #A94F30;
+        padding: .85rem 1rem; border-radius: 8px;
+    }
+    .cp-kicker {
+        color: #A94F30; font-weight: 700; letter-spacing: .08em;
+        text-transform: uppercase; font-size: .78rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# =========================================================
+# DATA HELPERS
+# =========================================================
+
+@st.cache_data
+def read_csv_safely(path_string):
+    return pd.read_csv(path_string, low_memory=False)
+
 
 @st.cache_data
 def load_data():
+    facilities_path = DATA / "facilities" / "Facilities_Public.csv"
+    medicine_path = DATA / "medicine" / "Rwanda_FDA_Medicine_200_Records.csv"
+    education_path = DATA / "health_education" / "Health_Education.csv"
 
-    base = os.path.join(CAREPOINT, "data")
+    facilities = read_csv_safely(str(facilities_path))
+    medicines = read_csv_safely(str(medicine_path))
+    education = read_csv_safely(str(education_path))
+    return facilities, medicines, education
 
-    facilities = pd.read_csv(
-        os.path.join(base, "facilities", "Facilities_Public.csv")
+
+def matching_column(frame, choices):
+    lookup = {str(c).strip().lower(): c for c in frame.columns}
+    for choice in choices:
+        if choice.strip().lower() in lookup:
+            return lookup[choice.strip().lower()]
+    return None
+
+
+def text_value(value):
+    if pd.isna(value):
+        return ""
+    return str(value).strip()
+
+
+def safe_secrets_value(key_name):
+    try:
+        return st.secrets.get(key_name, "")
+    except Exception:
+        return ""
+
+
+def maps_key():
+    # This browser key is visible to website visitors after the map loads.
+    # Restrict it in Google Cloud by HTTP referrer and API.
+    return safe_secrets_value("GOOGLE_MAPS_API_KEY")
+
+
+def openai_key():
+    # This key stays on the Streamlit server and is never sent to the browser.
+    return safe_secrets_value("OPENAI_API_KEY")
+
+
+def get_facility_columns(frame):
+    return {
+        "name": matching_column(frame, ["name", "facility_name", "hospital_name"]),
+        "province": matching_column(frame, ["province_name", "province"]),
+        "district": matching_column(frame, ["district_name", "district"]),
+        "sector": matching_column(frame, ["sector_name", "sector"]),
+        "cell": matching_column(frame, ["cell_name", "cell"]),
+        "village": matching_column(frame, ["village_name", "village"]),
+        "category": matching_column(frame, ["category", "facility_type", "type"]),
+        "ownership": matching_column(
+            frame, ["ownership_status", "ownership", "owner", "ownership_type"]
+        ),
+        "latitude": matching_column(
+            frame, ["latitude", "lat", "gps_latitude", "y_coordinate", "y"]
+        ),
+        "longitude": matching_column(
+            frame, ["longitude", "lon", "lng", "gps_longitude", "x_coordinate", "x"]
+        ),
+        "phone": matching_column(frame, ["phone", "telephone", "phone_number", "contact"]),
+        "address": matching_column(frame, ["address", "physical_address"]),
+    }
+
+
+def valid_facility_coordinates(frame, columns):
+    lat_col, lon_col = columns["latitude"], columns["longitude"]
+    if not lat_col or not lon_col:
+        return pd.DataFrame()
+    mapped = frame.copy()
+    mapped["_cp_lat"] = pd.to_numeric(mapped[lat_col], errors="coerce")
+    mapped["_cp_lon"] = pd.to_numeric(mapped[lon_col], errors="coerce")
+    mapped = mapped.dropna(subset=["_cp_lat", "_cp_lon"])
+    # Rwanda bounding box used only to reject obviously invalid coordinates.
+    mapped = mapped[
+        mapped["_cp_lat"].between(-5.0, 0.0)
+        & mapped["_cp_lon"].between(28.0, 31.0)
+    ]
+    return mapped
+
+
+def official_documents_context(question, max_chars=9000):
+    """
+    Load owner-reviewed text/Markdown files placed in data/official_sources.
+    Include a source title and URL in each file, ideally at the top.
+    No document is assumed to exist until it is actually added.
+    """
+    folder = DATA / "official_sources"
+    if not folder.exists():
+        return ""
+    terms = [w.lower() for w in question.split() if len(w) > 3]
+    found = []
+    for path in sorted(folder.glob("*")):
+        if path.suffix.lower() not in {".txt", ".md"}:
+            continue
+        try:
+            content = path.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        if not content.strip():
+            continue
+        if not terms or any(term in content.lower() for term in terms):
+            found.append(f"OFFICIAL REFERENCE FILE: {path.name}\n{content[:3500]}")
+        if sum(len(item) for item in found) >= max_chars:
+            break
+    return "\n\n".join(found)[:max_chars]
+
+
+def carepoint_data_context(question, facilities, medicines, education):
+    terms = [w.lower() for w in question.split() if len(w) > 3][:10]
+    chunks = []
+
+    if not facilities.empty and terms:
+        cols = get_facility_columns(facilities)
+        searchable = [c for c in [cols["name"], cols["district"], cols["sector"],
+                                  cols["category"], cols["ownership"]] if c]
+        mask = pd.Series(False, index=facilities.index)
+        for col in searchable:
+            mask = mask | facilities[col].astype(str).apply(
+                lambda value: any(term in value.lower() for term in terms)
+            )
+        matches = facilities[mask].head(8)
+        if not matches.empty:
+            chunks.append(
+                "CAREPOINT FACILITY RECORDS (directory information only):\n"
+                + matches.to_string(index=False)
+            )
+
+    if not medicines.empty and terms:
+        searchable = medicines.astype(str).agg(" ".join, axis=1)
+        mask = searchable.apply(lambda value: any(term in value.lower() for term in terms))
+        matches = medicines[mask].head(5)
+        if not matches.empty:
+            chunks.append(
+                "RWANDA FDA REGISTER MATCHES (registration details only):\n"
+                + matches.to_string(index=False)
+            )
+
+    if not education.empty and terms:
+        searchable = education.astype(str).agg(" ".join, axis=1)
+        mask = searchable.apply(lambda value: any(term in value.lower() for term in terms))
+        matches = education[mask].head(5)
+        if not matches.empty:
+            chunks.append(
+                "CAREPOINT HEALTH EDUCATION RECORDS:\n"
+                + matches.to_string(index=False)
+            )
+
+    official_text = official_documents_context(question)
+    if official_text:
+        chunks.append("LOADED OFFICIAL REFERENCE EXCERPTS:\n" + official_text)
+
+    return "\n\n".join(chunks)[:14000]
+
+
+def call_carepoint_ai(user_text, language, context, task="health"):
+    key = openai_key()
+    if not key:
+        return None, (
+            "The AI service is not connected yet. Add OPENAI_API_KEY to "
+            "Streamlit Community Cloud → your app → Settings → Secrets. "
+            "Do not paste the key into app.py or this chat."
+        )
+
+    if task == "translate":
+        instructions = f"""
+You are CarePoint's medical-language translator. Translate the user's text into
+{language}. Preserve the meaning, warnings, units, medicine names, dates and
+medical terminology. Do not add diagnosis, treatment advice or facts that are
+not in the original. If a phrase is ambiguous, say so briefly. Use clear,
+natural language suitable for the general public.
+"""
+        prompt = user_text
+    else:
+        instructions = f"""
+You are CarePoint AI, an informational healthcare assistant for Rwanda.
+Answer in {language}. Use the provided local CarePoint records and official
+reference excerpts only for factual claims that they actually support.
+
+Source rules:
+- Prefer Rwanda MINISANTE and RBC guidance for Rwanda-specific policies and
+  public-health information, and WHO guidance for international evidence.
+- If official reference excerpts are supplied, name the document/source and
+  include its URL when available.
+- The official portals listed in the app are discovery links, not proof that
+  a particular recommendation appears in a source.
+- If no relevant official excerpt is loaded, say that CarePoint's current
+  reference library does not contain enough source text to verify the answer.
+  You may direct the user to the relevant official portal, but do not invent
+  a guideline, publication date, recommendation or citation.
+- Never invent a hospital, address, phone number, medicine approval, stock
+  availability, opening hours or medical fact.
+- A medicine's presence in a register is not a personal recommendation and
+  does not prove it is currently available in a pharmacy.
+- Do not diagnose, prescribe, or tell anyone to start, stop or change treatment.
+- For personal medical concerns, encourage consultation with a qualified
+  health professional. For urgent or severe symptoms, advise seeking urgent
+  professional care.
+- Do not claim to be a doctor or emergency service.
+Keep the response clear and concise.
+
+CarePoint data and retrieved source excerpts:
+{context if context else "No matching CarePoint records or official document excerpts were found."}
+"""
+        prompt = user_text
+
+    payload = {
+        "model": "gpt-4.1-mini",
+        "messages": [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.2,
+    }
+    request = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {key}",
+        },
+        method="POST",
     )
+    try:
+        with urllib.request.urlopen(request, timeout=40) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        return result["choices"][0]["message"]["content"], None
+    except urllib.error.HTTPError as error:
+        details = error.read().decode("utf-8", errors="replace")[:700]
+        return None, f"AI service error. Check the API key and API account. Details: {details}"
+    except Exception as error:
+        return None, f"AI service could not be reached: {error}"
 
-    medicine = pd.read_csv(
-        os.path.join(base, "medicine",
-                     "Rwanda_FDA_Medicine_200_Records.csv")
-    )
 
-    education = pd.read_csv(
-        os.path.join(base, "health_education", "Health_Education.csv")
-    )
-
-    return facilities, medicine, education
-
+# =========================================================
+# LOAD DATA
+# =========================================================
 
 try:
     facilities, medicines, education = load_data()
     data_ready = True
+    load_error = ""
 except Exception as error:
+    facilities = pd.DataFrame()
+    medicines = pd.DataFrame()
+    education = pd.DataFrame()
     data_ready = False
-    st.error("Application data could not be loaded.")
-    st.code(str(error))
+    load_error = str(error)
 
-# ==========================================
-# SIDEBAR NAVIGATION
-# ==========================================
+# =========================================================
+# NAVIGATION
+# =========================================================
 
-st.sidebar.title("CAREPOINT")
+st.sidebar.markdown("## 🏥 CAREPOINT")
 st.sidebar.caption("Connecting People to Better Healthcare.")
 st.sidebar.divider()
 
@@ -97,161 +378,464 @@ page = st.sidebar.radio(
     [
         "Home",
         "Find Hospitals",
+        "Healthcare Map",
+        "CarePoint AI Assistant",
+        "Language Translator",
         "Medicine Register",
         "Health Education",
         "Maternal Health",
-        "About CarePoint"
-    ]
+        "Official Health Sources",
+        "About CarePoint",
+    ],
 )
 
 st.sidebar.divider()
 st.sidebar.caption("Rwanda Healthcare Information and Access Platform")
 
-# ==========================================
-# HOME DASHBOARD
-# ==========================================
+if not data_ready:
+    st.error("Some CarePoint data could not be loaded. Check the data folder and filenames.")
+    st.code(load_error)
+
+# =========================================================
+# HOME
+# =========================================================
 
 if page == "Home":
+    st.markdown(
+        """
+        <div class="cp-hero">
+            <div class="cp-kicker" style="color:#C49A52">RWANDA HEALTHCARE INFORMATION PLATFORM</div>
+            <h1>Welcome to CarePoint</h1>
+            <p><strong>Connecting People to Better Healthcare.</strong></p>
+            <p>Find healthcare facilities, explore registered medicine information,
+            access trusted health education and communicate across languages.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.title("Welcome to CarePoint")
-    st.write("Connecting People to Better Healthcare.")
+    if data_ready:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Facility Records", f"{len(facilities):,}")
+        c2.metric("Medicine Records", f"{len(medicines):,}")
+        c3.metric("Education Topics", f"{len(education):,}")
+
+    st.subheader("Explore CarePoint")
+    cards = st.columns(3)
+    with cards[0]:
+        st.markdown("### 🏥 Find Hospitals")
+        st.write("Search facilities across Rwanda by district, ownership and name.")
+    with cards[1]:
+        st.markdown("### 🗺️ Healthcare Map")
+        st.write("Explore facilities with valid geographic coordinates.")
+    with cards[2]:
+        st.markdown("### 🤖 CarePoint AI")
+        st.write("Ask general health-information and CarePoint navigation questions.")
+    cards2 = st.columns(3)
+    with cards2[0]:
+        st.markdown("### 🌐 Language Translator")
+        st.write("Translate health information between English, Kinyarwanda and French.")
+    with cards2[1]:
+        st.markdown("### 💊 Medicine Register")
+        st.write("Explore the Rwanda FDA registration dataset.")
+    with cards2[2]:
+        st.markdown("### 📚 Health Education")
+        st.write("Read educational topics and follow their original sources.")
 
     st.markdown(
-        "Find healthcare facilities, explore registered medicine "
-        "information and access health education."
+        '<div class="cp-note">CarePoint provides information and navigation support. '
+        'It does not replace a qualified health professional.</div>',
+        unsafe_allow_html=True,
     )
 
-    if data_ready:
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric("Facility Records", f"{len(facilities):,}")
-        col2.metric("Medicine Records", f"{len(medicines):,}")
-        col3.metric("Education Topics", f"{len(education):,}")
-
-        st.subheader("Explore CarePoint")
-
-        st.write("Use the navigation menu to explore the available services.")
-
-# ==========================================
-# HOSPITAL DIRECTORY
-# ==========================================
+# =========================================================
+# FIND HOSPITALS
+# =========================================================
 
 elif page == "Find Hospitals":
-
     st.title("Find Healthcare Facilities")
+    st.write("Search the facility records currently included in CarePoint.")
 
     if data_ready:
+        cols = get_facility_columns(facilities)
+        f1, f2, f3 = st.columns(3)
 
-        districts = sorted(
-            facilities["district_name"]
-            .dropna()
-            .astype(str)
-            .unique()
-        )
+        if cols["district"]:
+            districts = sorted(facilities[cols["district"]].dropna().astype(str).unique())
+        else:
+            districts = []
 
-        selected_district = st.selectbox(
-            "Choose a district",
-            ["All Districts"] + districts
-        )
+        with f1:
+            district = st.selectbox("District", ["All Districts"] + districts)
+        with f2:
+            ownership_values = (
+                sorted(facilities[cols["ownership"]].dropna().astype(str).unique())
+                if cols["ownership"] else []
+            )
+            ownership = st.selectbox("Ownership", ["All"] + ownership_values)
+        with f3:
+            category_values = (
+                sorted(facilities[cols["category"]].dropna().astype(str).unique())
+                if cols["category"] else []
+            )
+            category = st.selectbox("Facility category", ["All"] + category_values)
 
-        search = st.text_input("Search by facility name")
+        search = st.text_input("Search facility name")
+        result = facilities.copy()
 
-        results = facilities.copy()
-
-        if selected_district != "All Districts":
-            results = results[
-                results["district_name"] == selected_district
-            ]
-
-        if search.strip():
-            results = results[
-                results["name"].astype(str).str.contains(
-                    search.strip(), case=False, na=False
+        if cols["district"] and district != "All Districts":
+            result = result[result[cols["district"]].astype(str) == district]
+        if cols["ownership"] and ownership != "All":
+            result = result[result[cols["ownership"]].astype(str) == ownership]
+        if cols["category"] and category != "All":
+            result = result[result[cols["category"]].astype(str) == category]
+        if cols["name"] and search.strip():
+            result = result[
+                result[cols["name"]].astype(str).str.contains(
+                    search.strip(), case=False, na=False, regex=False
                 )
             ]
 
-        st.write("Facilities found:", len(results))
+        st.metric("Matching facility records", f"{len(result):,}")
 
-        display_columns = [
-            "name",
-            "district_name",
-            "sector_name",
-            "category",
-            "ownership_status"
+        display_cols = [
+            cols[key] for key in ["name", "province", "district", "sector",
+                                  "cell", "category", "ownership", "phone", "address"]
+            if cols[key]
         ]
+        if display_cols:
+            st.dataframe(result[display_cols], use_container_width=True, hide_index=True)
+        else:
+            st.warning("Expected facility name/location columns were not detected.")
+            st.dataframe(result, use_container_width=True, hide_index=True)
 
-        st.dataframe(
-            results[display_columns],
-            use_container_width=True,
-            hide_index=True
+        st.caption(
+            "The filters reflect the values in the source dataset. Missing or unclear "
+            "ownership labels are not automatically reclassified."
         )
 
-# ==========================================
+# =========================================================
+# HEALTHCARE MAP
+# =========================================================
+
+elif page == "Healthcare Map":
+    st.title("CarePoint Healthcare Map")
+    st.write("Explore facilities with valid coordinates in the CarePoint dataset.")
+
+    if data_ready:
+        cols = get_facility_columns(facilities)
+        if not cols["latitude"] or not cols["longitude"]:
+            st.warning(
+                "The facility file does not currently expose recognizable latitude "
+                "and longitude columns. We must confirm the coordinate column names "
+                "before placing facilities on a map. CarePoint will not guess locations."
+            )
+        else:
+            map_frame = valid_facility_coordinates(facilities, cols)
+            if cols["district"]:
+                districts = sorted(map_frame[cols["district"]].dropna().astype(str).unique())
+            else:
+                districts = []
+
+            selected_district = st.selectbox(
+                "Filter map by district", ["All Districts"] + districts
+            )
+            if cols["district"] and selected_district != "All Districts":
+                map_frame = map_frame[
+                    map_frame[cols["district"]].astype(str) == selected_district
+                ]
+
+            st.metric("Facilities with valid mapped coordinates", f"{len(map_frame):,}")
+
+            if map_frame.empty:
+                st.info("No facilities with valid coordinates match this filter.")
+            else:
+                name_col = cols["name"]
+                ownership_col = cols["ownership"]
+                marker_records = []
+                for _, row in map_frame.iterrows():
+                    label = text_value(row[name_col]) if name_col else "Healthcare facility"
+                    district_name = (
+                        text_value(row[cols["district"]]) if cols["district"] else ""
+                    )
+                    ownership_name = (
+                        text_value(row[ownership_col]) if ownership_col else ""
+                    )
+                    marker_records.append({
+                        "lat": float(row["_cp_lat"]),
+                        "lng": float(row["_cp_lon"]),
+                        "name": label,
+                        "district": district_name,
+                        "ownership": ownership_name,
+                    })
+
+                key = maps_key()
+                if key:
+                    # The Maps JavaScript key is delivered to the browser.
+                    # Restrict it by HTTP referrer and Maps JavaScript API in Google Cloud.
+                    marker_json = json.dumps(marker_records, ensure_ascii=True).replace(
+                        "<", "\\u003c"
+                    )
+                    map_html = f"""
+                    <div id="carepoint-map" style="width:100%;height:560px;border-radius:14px;"></div>
+                    <script>
+                    const carepointFacilities = {marker_json};
+                    function initCarePointMap() {{
+                        const map = new google.maps.Map(document.getElementById("carepoint-map"), {{
+                            center: {{lat: -1.9403, lng: 29.8739}},
+                            zoom: 8,
+                            mapTypeControl: true,
+                            streetViewControl: false,
+                            fullscreenControl: true
+                        }});
+                        const bounds = new google.maps.LatLngBounds();
+                        const info = new google.maps.InfoWindow();
+                        carepointFacilities.forEach((facility) => {{
+                            const isPrivate = /private/i.test(facility.ownership);
+                            const marker = new google.maps.Marker({{
+                                position: {{lat: facility.lat, lng: facility.lng}},
+                                map: map,
+                                title: facility.name,
+                                icon: {{
+                                    path: google.maps.SymbolPath.CIRCLE,
+                                    scale: 7,
+                                    fillColor: isPrivate ? "#A94F30" : "#315C48",
+                                    fillOpacity: 1,
+                                    strokeColor: "#F7F3EA",
+                                    strokeWeight: 2
+                                }}
+                            }});
+                            marker.addListener("click", () => {{
+                                const content = "<strong>" + escapeHtml(facility.name) +
+                                    "</strong><br>" + escapeHtml(facility.district) +
+                                    "<br>" + escapeHtml(facility.ownership);
+                                info.setContent(content);
+                                info.open(map, marker);
+                            }});
+                            bounds.extend(marker.getPosition());
+                        }});
+                        if (carepointFacilities.length > 0) map.fitBounds(bounds);
+                    }}
+                    function escapeHtml(value) {{
+                        return String(value || "").replace(/[&<>"']/g, (char) => ({{
+                            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+                            '"': "&quot;", "'": "&#039;"
+                        }}[char]));
+                    }}
+                    </script>
+                    <script async defer
+                      src="https://maps.googleapis.com/maps/api/js?key={html.escape(key)}&callback=initCarePointMap">
+                    </script>
+                    """
+                    components.html(map_html, height=580, scrolling=False)
+                    st.caption(
+                        "Map markers are based only on coordinates in the CarePoint dataset. "
+                        "Green indicates records not labelled private; terracotta indicates "
+                        "records whose ownership text contains 'private'."
+                    )
+                else:
+                    st.info(
+                        "Google Maps is not configured yet. Showing a coordinate preview "
+                        "below. Add GOOGLE_MAPS_API_KEY to Streamlit Secrets to enable "
+                        "the interactive Google map."
+                    )
+                    st.map(
+                        map_frame[["_cp_lat", "_cp_lon"]].rename(
+                            columns={"_cp_lat": "lat", "_cp_lon": "lon"}
+                        )
+                    )
+
+                facility_names = []
+                if name_col:
+                    facility_names = map_frame[name_col].fillna("").astype(str).tolist()
+                if facility_names:
+                    selected_name = st.selectbox(
+                        "Choose a facility for directions", facility_names
+                    )
+                    selected_rows = map_frame[
+                        map_frame[name_col].astype(str) == selected_name
+                    ]
+                    if not selected_rows.empty:
+                        chosen = selected_rows.iloc[0]
+                        destination = f"{chosen['_cp_lat']},{chosen['_cp_lon']}"
+                        directions_url = (
+                            "https://www.google.com/maps/dir/?api=1&destination="
+                            + destination
+                        )
+                        st.link_button("Get directions in Google Maps", directions_url)
+
+# =========================================================
+# CAREPOINT AI ASSISTANT
+# =========================================================
+
+elif page == "CarePoint AI Assistant":
+    st.title("CarePoint AI Healthcare Assistant")
+    st.write(
+        "Ask about navigating CarePoint, finding facilities, understanding "
+        "registered-medicine records or general health education."
+    )
+    st.info(
+        "CarePoint AI is informational only. It does not diagnose, prescribe, "
+        "or replace qualified medical care."
+    )
+
+    language = st.selectbox(
+        "Answer language", ["English", "Kinyarwanda", "French"], key="assistant_language"
+    )
+
+    if "carepoint_chat" not in st.session_state:
+        st.session_state.carepoint_chat = []
+
+    for message in st.session_state.carepoint_chat:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    question = st.chat_input("Ask CarePoint a question...")
+    if question:
+        st.session_state.carepoint_chat.append({"role": "user", "content": question})
+        with st.chat_message("user"):
+            st.markdown(question)
+
+        context = ""
+        if data_ready:
+            context = carepoint_data_context(
+                question, facilities, medicines, education
+            )
+        with st.chat_message("assistant"):
+            with st.spinner("CarePoint is preparing an answer..."):
+                answer, error = call_carepoint_ai(
+                    question, language, context, task="health"
+                )
+                if answer:
+                    st.markdown(answer)
+                    st.session_state.carepoint_chat.append(
+                        {"role": "assistant", "content": answer}
+                    )
+                else:
+                    st.warning(error)
+                    st.session_state.carepoint_chat.append(
+                        {"role": "assistant", "content": error}
+                    )
+
+    if st.button("Clear AI conversation"):
+        st.session_state.carepoint_chat = []
+        st.rerun()
+
+    with st.expander("How CarePoint AI uses trusted sources"):
+        st.write(
+            "CarePoint can use local facility, medicine and health-education records. "
+            "It can also retrieve text from reviewed .txt or .md documents placed in "
+            "data/official_sources. The official websites below are source portals; "
+            "a link alone does not mean a guideline has been imported into the AI."
+        )
+        for source in OFFICIAL_SOURCES:
+            st.markdown(f"- [{source['name']}]({source['url']}) — {source['scope']}")
+
+# =========================================================
+# LANGUAGE TRANSLATOR
+# =========================================================
+
+elif page == "Language Translator":
+    st.title("CarePoint Language Translator")
+    st.write(
+        "Translate health information between English, Kinyarwanda and French."
+    )
+    st.info(
+        "Translations are for understanding information. For medical decisions, "
+        "confirm important instructions with a qualified health professional."
+    )
+
+    target_language = st.selectbox(
+        "Translate into",
+        ["English", "Kinyarwanda", "French"],
+        key="translator_target",
+    )
+    source_text = st.text_area(
+        "Enter text to translate",
+        height=190,
+        placeholder="Paste the text you want translated here...",
+    )
+
+    if st.button("Translate text", type="primary", disabled=not source_text.strip()):
+        with st.spinner("Translating..."):
+            translation, error = call_carepoint_ai(
+                source_text.strip(),
+                target_language,
+                context="",
+                task="translate",
+            )
+        if translation:
+            st.subheader("Translation")
+            st.text_area("Translated text", value=translation, height=220)
+        else:
+            st.error(error)
+
+# =========================================================
 # MEDICINE REGISTER
-# ==========================================
+# =========================================================
 
 elif page == "Medicine Register":
-
     st.title("Rwanda FDA Medicine Register")
-
     st.info(
-        "This section displays medicine registration information. "
-        "It does not diagnose illnesses or recommend treatments."
+        "This section displays registration information only. Registration does not "
+        "confirm current stock or that a medicine is suitable for a particular person. "
+        "CarePoint does not prescribe medicines."
     )
 
     if data_ready:
-
+        brand_col = matching_column(medicines, ["Brand Name", "brand_name"])
+        generic_col = matching_column(medicines, ["Generic Name", "generic_name"])
         search = st.text_input("Search medicine or generic name")
-
-        results = medicines.copy()
+        result = medicines.copy()
 
         if search.strip():
+            search_cols = [c for c in [brand_col, generic_col] if c]
+            if search_cols:
+                mask = pd.Series(False, index=result.index)
+                for col in search_cols:
+                    mask = mask | result[col].astype(str).str.contains(
+                        search.strip(), case=False, na=False, regex=False
+                    )
+                result = result[mask]
+            else:
+                st.warning("Medicine name columns were not found.")
 
-            mask = (
-                results["Brand Name"].astype(str).str.contains(
-                    search, case=False, na=False
-                )
-                |
-                results["Generic Name"].astype(str).str.contains(
-                    search, case=False, na=False
-                )
-            )
+        st.metric("Records found", f"{len(result):,}")
+        st.dataframe(result, use_container_width=True, hide_index=True)
 
-            results = results[mask]
-
-        st.write("Records found:", len(results))
-
-        st.dataframe(
-            results,
-            use_container_width=True,
-            hide_index=True
-        )
-
-# ==========================================
+# =========================================================
 # HEALTH EDUCATION
-# ==========================================
+# =========================================================
 
 elif page == "Health Education":
-
     st.title("Health Education")
-
     if data_ready:
+        title_col = matching_column(education, ["title"])
+        summary_col = matching_column(education, ["summary", "information", "content"])
+        source_col = matching_column(education, ["source"])
+        date_col = matching_column(education, ["date", "publication_date"])
+        url_col = matching_column(education, ["url", "link"])
 
-        for _, item in education.iterrows():
+        if not title_col:
+            st.warning("The education dataset does not contain a recognizable title column.")
+            st.dataframe(education, use_container_width=True, hide_index=True)
+        else:
+            for _, item in education.iterrows():
+                with st.expander(text_value(item[title_col]) or "Health topic"):
+                    if summary_col:
+                        st.write(text_value(item[summary_col]))
+                    if source_col:
+                        st.caption("Source: " + text_value(item[source_col]))
+                    if date_col:
+                        st.caption("Date: " + text_value(item[date_col]))
+                    if url_col:
+                        url = text_value(item[url_col])
+                        if url.startswith("https://"):
+                            st.link_button("Open original source", url)
 
-            with st.expander(str(item["title"])):
-
-                st.write(item["summary"])
-                st.caption("Source: " + str(item["source"]))
-                st.caption("Date: " + str(item["date"]))
-
-                if pd.notna(item["url"]) and str(item["url"]).startswith("https://"):
-                    st.link_button("Open original source", str(item["url"]))
-
-# ==========================================
-# MATERNAL HEALTH
-# ==========================================
+# =========================================================
+# MATERNAL HEALTH — PRESERVED FROM THE USER'S ORIGINAL APP
+# =========================================================
 
 elif page == "Maternal Health":
 
@@ -263,7 +847,7 @@ elif page == "Maternal Health":
     )
 
     file_path = os.path.join(
-        CAREPOINT, "data", "Maternal_Health.json"
+        str(ROOT), "data", "Maternal_Health.json"
     )
 
     try:
@@ -312,21 +896,44 @@ elif page == "Maternal Health":
         st.error("Maternal health information could not be loaded.")
         st.caption(str(error))
 
-# ==========================================
-# ABOUT
-# ==========================================
+# =========================================================
+# OFFICIAL HEALTH SOURCES
+# =========================================================
 
-elif page == "About CarePoint":
-
-    st.title("About CarePoint")
-
-    st.write("CarePoint — Connecting People to Better Healthcare.")
-
+elif page == "Official Health Sources":
+    st.title("Official Health Sources")
     st.write(
-        "CarePoint is a Rwanda healthcare information and access "
-        "platform designed to help people explore healthcare "
-        "facilities, medicine registration information and "
-        "health education resources."
+        "Use these official portals to find Rwanda-specific and international "
+        "health guidance. Check the publication date and issuing institution."
+    )
+    for source in OFFICIAL_SOURCES:
+        with st.container(border=True):
+            st.markdown(f"**{source['name']}**")
+            st.write(source["scope"])
+            st.link_button("Open official source", source["url"])
+
+    st.subheader("Add reviewed documents to CarePoint AI")
+    st.write(
+        "To make the AI answer from the actual wording of official guidance, "
+        "place reviewed plain-text or Markdown extracts in "
+        "`data/official_sources/`. Include the document title, issuing institution, "
+        "publication/update date and original URL at the top of each file. "
+        "Do not upload patient records or personal medical information."
     )
 
-    st.caption("Healthcare information should always be confirmed with appropriate official sources and qualified professionals.")
+# =========================================================
+# ABOUT
+# =========================================================
+
+elif page == "About CarePoint":
+    st.title("About CarePoint")
+    st.write("CarePoint — Connecting People to Better Healthcare.")
+    st.write(
+        "CarePoint is a Rwanda healthcare information and access platform designed "
+        "to help people explore healthcare facilities, medicine registration "
+        "information, trusted health education and official health resources."
+    )
+    st.caption(
+        "Healthcare information should be confirmed with appropriate official "
+        "sources and qualified professionals."
+    )
