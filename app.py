@@ -286,21 +286,35 @@ st.session_state.carepoint_theme = palette_name
 C = PALETTES[palette_name]
 st.markdown(f"""
 <style>
-.stApp {{ background:{C['ivory']}; color:{C['charcoal']}; }}
-[data-testid="stSidebar"] {{ background:{C['charcoal']}; }}
+.stApp {{ background: radial-gradient(circle at 92% 4%, rgba(196,154,82,.10), transparent 22rem), {C['ivory']}; color: {C['charcoal']}; }}
+[data-testid="stSidebar"] {{
+ background-color: {C['charcoal']};
+ background-image:
+  linear-gradient(135deg,transparent 46%,rgba(196,154,82,.16) 47% 49%,transparent 50%),
+  linear-gradient(45deg,transparent 46%,rgba(169,79,48,.20) 47% 49%,transparent 50%),
+  linear-gradient(135deg,transparent 20%,rgba(247,243,234,.04) 21% 22%,transparent 23%);
+ background-size:54px 54px,54px 54px,27px 27px; background-position:0 0,27px 27px,0 0;
+ border-right:3px solid {C['gold']};
+}}
 [data-testid="stSidebar"] * {{ color:{C['ivory']} !important; }}
-h1,h2,h3 {{ color:{C['charcoal']}; }}
-[data-testid="stMetric"] {{ background:white; padding:14px; border-radius:12px;
- border-left:4px solid {C['terracotta']}; }}
-.stButton>button,.stLinkButton>a {{ border-radius:9px; border-color:{C['terracotta']}; }}
-.cp-hero {{ background:linear-gradient(120deg,{C['charcoal']},{C['green']});
- color:{C['ivory']}; padding:1.7rem; border-radius:16px;
- border-left:7px solid {C['gold']}; margin-bottom:1rem;
- background-image:repeating-linear-gradient(135deg, transparent 0 22px,
- rgba(255,255,255,.035) 22px 24px); }}
+[data-testid="stSidebar"] [data-testid="stRadio"] label {{ border-radius:8px; padding:.28rem .45rem; }}
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {{ background:rgba(196,154,82,.18); }}
+h1,h2,h3 {{ color:{C['charcoal']}; letter-spacing:-.02em; }}
+h2 {{ border-bottom:2px solid rgba(169,79,48,.28); padding-bottom:.45rem; }}
+[data-testid="stMetric"] {{ background:rgba(255,255,255,.88); padding:15px 17px; border-radius:13px; border:1px solid rgba(36,36,36,.08); border-top:4px solid {C['gold']}; box-shadow:0 5px 18px rgba(36,36,36,.05); }}
+.stButton>button,.stLinkButton>a {{ border-radius:10px; border:1px solid {C['terracotta']}; font-weight:600; }}
+.stButton>button[kind="primary"] {{ background:{C['terracotta']}; color:white; }}
+[data-testid="stChatInput"] {{ border:1px solid {C['terracotta']}; border-radius:14px; background:#fffdf9; }}
+.cp-hero {{ position:relative; overflow:hidden; background:linear-gradient(118deg,{C['charcoal']} 0%,{C['green']} 100%); color:{C['ivory']}; padding:2.1rem 2rem; border-radius:18px; border:1px solid rgba(196,154,82,.6); border-left:8px solid {C['terracotta']}; margin:.2rem 0 1.2rem 0; box-shadow:0 12px 28px rgba(36,36,36,.13); }}
+.cp-hero:after {{ content:""; position:absolute; right:-35px; top:-48px; width:230px; height:230px; opacity:.22; background:linear-gradient(45deg,transparent 40%,{C['gold']} 41% 44%,transparent 45%),linear-gradient(-45deg,transparent 40%,{C['terracotta']} 41% 44%,transparent 45%),linear-gradient(135deg,transparent 40%,{C['ivory']} 41% 43%,transparent 44%); background-size:58px 58px; transform:rotate(12deg); }}
 .cp-hero h1,.cp-hero p {{ color:{C['ivory']} !important; }}
-.cp-note {{ background:#EFE5D5; border-left:4px solid {C['terracotta']};
- padding:.8rem 1rem; border-radius:8px; }}
+.cp-kicker {{ color:{C['gold']}; font-size:.74rem; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }}
+.cp-section {{ background:rgba(255,255,255,.76); border:1px solid rgba(36,36,36,.09); border-top:4px solid {C['terracotta']}; border-radius:14px; padding:1rem 1.1rem; min-height:126px; box-shadow:0 5px 16px rgba(36,36,36,.04); }}
+.cp-section h3 {{ margin:0 0 .45rem 0; font-size:1.02rem; }}
+.cp-section p {{ margin:0; color:#514b43; font-size:.91rem; line-height:1.5; }}
+.cp-pattern-rule {{ height:10px; border-radius:5px; margin:.6rem 0 1rem 0; background:linear-gradient(135deg,transparent 40%,{C['terracotta']} 41% 47%,transparent 48%) 0 0/22px 10px,linear-gradient(45deg,transparent 40%,{C['gold']} 41% 47%,transparent 48%) 11px 0/22px 10px; }}
+.cp-note {{ background:#EFE5D5; border-left:5px solid {C['terracotta']}; padding:.85rem 1rem; border-radius:9px; }}
+div[data-testid="stExpander"] {{ border:1px solid rgba(169,79,48,.22); border-radius:11px; background:rgba(255,255,255,.55); }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -324,26 +338,28 @@ st.sidebar.caption("Rwanda Healthcare Information and Access Platform")
 if page == "AI Dashboard":
     st.markdown("""
     <div class="cp-hero">
-      <div style="letter-spacing:.12em;font-weight:700;font-size:.78rem;color:#C49A52">
-      RWANDA HEALTHCARE INFORMATION PLATFORM</div>
+      <div class="cp-kicker">Rwanda Healthcare Information Platform</div>
       <h1>Welcome to CarePoint</h1>
       <p><b>Connecting People to Better Healthcare.</b></p>
-      <p>Explore facilities, trusted health education, registered medicine information
+      <p>Explore healthcare facilities, trusted health education, registered medicine information
       and official health resources — in one place.</p>
     </div>
+    <div class="cp-pattern-rule"></div>
     """, unsafe_allow_html=True)
-    a, b, c = st.columns(3)
-    a.metric("Facility records", f"{len(facilities):,}" if not facilities.empty else "Not loaded")
-    b.metric("Medicine records", f"{len(medicines):,}" if not medicines.empty else "Not loaded")
-    c.metric("Education topics", f"{len(education):,}" if not education.empty else "Not loaded")
 
-    language = st.selectbox("AI response language", ["English", "Kinyarwanda", "French"], key="dashboard_language")
-    st.subheader("🤖 Ask CarePoint AI")
-    st.info(
-        "Educational information only — not a diagnosis or prescription. "
-        "CarePoint cannot select medicines or replace a health professional. "
-        "If a health problem is serious or urgent, seek professional care promptly."
+    a, b, c = st.columns(3)
+    a.metric("Healthcare facilities", f"{len(facilities):,}" if not facilities.empty else "Not loaded")
+    b.metric("Registered medicine records", f"{len(medicines):,}" if not medicines.empty else "Not loaded")
+    c.metric("Health education topics", f"{len(education):,}" if not education.empty else "Not loaded")
+
+    st.markdown("## CarePoint AI Assistant")
+    st.markdown(
+        '<div class="cp-note"><b>Educational information only.</b> CarePoint does not diagnose, '
+        'prescribe or select medicines. It cannot replace a qualified health professional. '
+        'Seek urgent professional care for severe or rapidly worsening symptoms.</div>',
+        unsafe_allow_html=True,
     )
+    language = st.selectbox("Response language", ["English", "Kinyarwanda", "French"], key="dashboard_language")
     if "carepoint_chat" not in st.session_state:
         st.session_state.carepoint_chat = []
     for message in st.session_state.carepoint_chat:
@@ -366,19 +382,27 @@ if page == "AI Dashboard":
     if st.button("Clear conversation"):
         st.session_state.carepoint_chat = []
         st.rerun()
-    st.divider()
-    st.subheader("Explore CarePoint")
-    card_cols = st.columns(3)
-    quick_cards = [
-        ("🏥 Find facilities", "Search facilities by name, district and ownership."),
-        ("🗺️ Healthcare map", "View mapped records and open directions."),
-        ("📚 Health education", "Explore health topics and their source details."),
+
+    st.markdown("## Explore CarePoint services")
+    service_cards = [
+        ("🏥", "Find healthcare facilities", "Search by facility name, district, category and ownership."),
+        ("🗺️", "Healthcare map", "Explore mapped records and open directions to a facility."),
+        ("📚", "Health education", "Read health topics and check their source details."),
+        ("💊", "Medicine register", "Search Rwanda FDA medicine registration information."),
+        ("🤰", "Maternal health", "Explore the existing maternal and newborn health topics."),
+        ("🌐", "Official health sources", "Open MINISANTE, RBC and WHO information portals."),
     ]
-    for col, (heading, description) in zip(card_cols, quick_cards):
-        with col:
-            st.markdown(f"**{heading}**")
-            st.write(description)
-    st.caption("Data counts reflect records loaded from the current repository files.")
+    for row_start in range(0, len(service_cards), 3):
+        columns = st.columns(3)
+        for col, card in zip(columns, service_cards[row_start:row_start + 3]):
+            icon, heading, description = card
+            with col:
+                st.markdown(
+                    f'<div class="cp-section"><h3>{icon} {heading}</h3><p>{description}</p></div>',
+                    unsafe_allow_html=True,
+                )
+    st.caption("Data counts reflect records loaded from the current repository files. "
+               "Facility coordinates and ownership classifications may require verification.")
 
 # =========================================================
 # FACILITY SEARCH
