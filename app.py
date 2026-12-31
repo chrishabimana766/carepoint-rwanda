@@ -416,7 +416,11 @@ def local_health_answer(user_text, language, context, facilities, medicines, edu
             out.append("#### Related CarePoint health education\n" + found.fillna("").to_string(index=False))
 
     if context:
-        out.append("#### Relevant information in CarePoint records\n" + context[:6000])
+        out.append(
+        ""#### Additional information\n"
+        "Relevant records were checked in the CarePoint database. "
+        "Please use the matching records above and verify details with the relevant official source."
+    )
     if len(out) == 1:
         out.append(no_match)
     out.extend([urgent, disclaimer])
