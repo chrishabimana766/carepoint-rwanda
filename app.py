@@ -222,7 +222,7 @@ def official_documents_context(question, max_chars=9000):
 def carepoint_data_context(question, facilities, medicines, education):
     terms = [w.lower() for w in question.split() if len(w) > 3][:10]
     chunks = []
- if facilities is not None and not facilities.empty and terms:
+  if facilities is not None and not facilities.empty and terms:
         cols = get_facility_columns(facilities)
 
         searchable = [
