@@ -413,7 +413,7 @@ def local_health_answer(user_text, language, context, facilities, medicines, edu
         combined = education.astype(str).agg(" ".join, axis=1).str.lower()
         found = education[combined.apply(lambda v: any(t in v for t in terms))].head(4)
         if not found.empty:
-            out.append("#### Related CarePoint health education\n" + found.fillna("").to_markdown(index=False))
+            out.append("#### Related CarePoint health education\n" + found.fillna("").to_string(index=False))
 
     if context:
         out.append("#### Relevant information in CarePoint records\n" + context[:6000])
