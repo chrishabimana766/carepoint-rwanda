@@ -403,7 +403,7 @@ def local_health_answer(user_text, language, context, facilities, medicines, edu
         combined = medicines.astype(str).agg(" ".join, axis=1).str.lower()
         found = medicines[combined.apply(lambda v: any(t in v for t in terms))].head(6)
         if not found.empty:
-            out.append("#### Rwanda FDA register matches (registration information only)\n" + found.fillna("").to_markdown(index=False))
+            out.append("#### Rwanda FDA register matches (registration information only)\n" + found.fillna("").to_string(index=False))
         else:
             out.append("No matching record was found in the currently loaded CarePoint medicine register.")
         out.append("A register entry does not establish whether a medicine is suitable for you or currently available. Ask a qualified health professional or pharmacist.")
