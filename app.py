@@ -222,6 +222,71 @@ def official_documents_context(question, max_chars=9000):
 def carepoint_data_context(question, facilities, medicines, education):
     terms = [w.lower() for w in question.split() if len(w) > 3][:10]
     chunks = []
+ if facilities is not None and not facilities.empty and terms:
+        cols = get_facility_columns(facilities)
+
+        searchable = [
+            c for c in [
+                cols["name"],
+                cols["district"],
+                cols["sector"],
+                cols["category"],
+                cols["ownership"]
+            ]
+            if c and c in facilities.columns
+        ]
+
+        mask = pd.Series(False, index=facilities.index)
+
+        for col in searchable:
+            values = facilities[col].fillna("").astype(str).str.lower()
+            column_mask = values.apply(
+                lambda value: any(term in value for term in terms)
+            )
+            mask = mask | column_mask
+
+        matches = facilities[mask].head(8)
+
+        if not matches.empty:
+            chunks.append(
+                "CAREPOINT FACILITY RECORDS (directory information only):\n"
+                + matches.to_string(index=False)
+            )
+
+    if medicines is not None and not medicines.empty and terms:
+        searchable = medicines.fillna("").astype(str).agg(" ".join, axis=1).str.lower()
+        mask = searchable.apply(
+            lambda value: any(term in value for term in terms)
+        )
+        matches = medicines[mask].head(5)
+
+        if not matches.empty:
+            chunks.append(
+                "RWANDA FDA REGISTER MATCHES (registration details only):\n"
+                + matches.to_string(index=False)
+            )
+
+    if education is not None and not education.empty and terms:
+        searchable = education.fillna("").astype(str).agg(" ".join, axis=1).str.lower()
+        mask = searchable.apply(
+            lambda value: any(term in value for term in terms)
+        )
+        matches = education[mask].head(5)
+
+        if not matches.empty:
+            chunks.append(
+                "CAREPOINT HEALTH EDUCATION RECORDS:\n"
+                + matches.to_string(index=False)
+            )
+
+    official_text = official_documents_context(question)
+
+    if official_text:
+        chunks.append(
+            "LOADED OFFICIAL REFERENCE EXCERPTS:\n" + official_text
+        )
+
+    return "\n\n".join(chunks)[:14000]
 
     if not facilities.empty and terms:
         cols = get_facility_columns(facilities)
